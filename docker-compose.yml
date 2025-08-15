@@ -1,0 +1,47 @@
+version: "3.8"
+
+services:
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy
+    environment:
+      CONTAINERS: 1
+      NETWORKS: 1
+      SERVICES: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [edge]
+
+  caddy:
+    image: lucaslorentz/caddy-docker-proxy:2.8-alpine
+    environment:
+      - DOCKER_HOST=tcp://socket-proxy:2375
+      - CADDY_INGRESS_NETWORKS=edge
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    depends_on: [socket-proxy]
+
+  watchtower:
+    image: containrrr/watchtower
+    command:
+      - --label-enable
+      - --rolling-restart
+      - --cleanup
+      - --schedule
+      - "0 0 3 * * *"
+    environment:
+      - DOCKER_HOST=tcp://socket-proxy:2375
+    networks: [edge]
+    depends_on: [socket-proxy]
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}
+
+networks:
+  edge:
+    external: true
